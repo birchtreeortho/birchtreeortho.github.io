@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Orthodontic quote calculator</title><link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"><style>body{margin:0;padding:4px 12px;background:#FFF4E6;color:#14342B;font:16px Quicksand,system-ui,sans-serif}a{color:#14342B}</style></head><body>
+<style>
+.btq{--ink:#14342B;--leaf:#64894D;font-family:Quicksand,system-ui,sans-serif;font-size:18px;line-height:1.55;color:var(--ink);margin:26px 0}
+.btq *{box-sizing:border-box}
+.btq .btq-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}
+.btq fieldset{margin:0;padding:20px;min-width:0;border:1px solid #c9c8bd;border-radius:8px;background:#fff}
+.btq legend{padding:0 8px;font-weight:600}
+.btq label{display:block;margin:0 0 14px;font-size:16px;font-weight:500;color:var(--ink)}
+.btq input{display:block;width:100%;height:46px;margin:4px 0 0;padding:8px 12px;font:500 17px Quicksand,system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid #718079;border-radius:6px}
+.btq input:focus-visible,.btq button:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+.btq .btq-sub{margin:22px 0 10px;padding-top:16px;border-top:1px solid #e4e1db;font-weight:600}
+.btq .btq-out{margin:18px 0 0;padding:22px;border-radius:8px;background:var(--ink);color:#fff}
+.btq .btq-out p{margin:0;color:#fff}
+.btq .btq-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:24px}
+.btq .btq-total{font-size:38px;line-height:1.2;font-weight:500;font-variant-numeric:tabular-nums}
+.btq dl{margin:10px 0 0;font-size:16px}
+.btq dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid #49635b}
+.btq dt{font-weight:400;margin:0}.btq dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.btq .btq-verdict{margin-top:20px!important;font-weight:600}
+.btq .btq-warn{margin-top:10px!important;font-size:16px}
+.btq .btq-clear{margin-top:14px;padding:12px 20px;font:600 17px Quicksand,system-ui,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--ink);border-radius:6px;cursor:pointer}
+</style>
+<div class="btq" id="btq">
+<div class="btq-grid" id="btq-in"></div>
+<div class="btq-out" aria-live="polite"><div class="btq-res" id="btq-res"></div><p class="btq-verdict" id="btq-verdict"></p></div>
+<button type="button" class="btq-clear" id="btq-clear">Clear the numbers</button>
+</div>
+<script>
+(function(){
+var F=[["fee","Quoted treatment fee"],["disc","Discounts"],["ins","Insurance the office expects to receive"],
+["#","Not included in the quote"],["rec","Records or X rays"],["ret","Retainers"],["rep","Likely repairs or replacement aligners"],
+["#","Payment plan, if you use one"],["down","Down payment"],["mon","Monthly payment"],["n","Number of monthly payments"]];
+var O=["A","B"],def={A:"First office",B:"Second office"};
+function el(i){return document.getElementById(i)}
+el("btq-in").innerHTML=O.map(function(o){return '<fieldset><legend>'+def[o]+'</legend><label>Office name<input type="text" autocomplete="off" id="btq-name'+o+'"></label>'+F.map(function(f){
+return f[0]==="#"?'<p class="btq-sub">'+f[1]+'</p>':'<label>'+f[1]+(f[0]==="n"?"":" ($)")+'<input type="text" inputmode="decimal" autocomplete="off" id="btq-'+f[0]+o+'"></label>'}).join("")+'</fieldset>'}).join("");
+function v(k,o){var x=parseFloat(el("btq-"+k+o).value.replace(/[^0-9.]/g,""));return isFinite(x)?x:0}
+function name(o){return el("btq-name"+o).value.trim()||def[o]}
+function usd(x){return "$"+x.toLocaleString("en-US",{minimumFractionDigits:x%1?2:0,maximumFractionDigits:2})}
+function r2(x){return Math.round(x*100)/100}
+function calc(o){var fee=v("fee",o);if(!fee)return null;
+var net=r2(Math.max(0,fee-v("disc",o)-v("ins",o))),extra=r2(v("rec",o)+v("ret",o)+v("rep",o));
+var used=v("mon",o)>0&&v("n",o)>0,plan=used?r2(v("down",o)+v("mon",o)*v("n",o)):net,gap=r2(plan-net);
+return{net:net,extra:extra,added:Math.max(0,gap),short:Math.max(0,-gap),total:r2(Math.max(plan,net)+extra)}}
+function row(box,a,b){var d=document.createElement("div"),t=document.createElement("dt"),e=document.createElement("dd");t.textContent=a;e.textContent=b;d.append(t,e);box.append(d)}
+function p(box,c,t){var x=document.createElement("p");x.className=c;x.textContent=t;box.append(x)}
+function draw(){var R={},res=el("btq-res");res.textContent="";
+O.forEach(function(o){var c=R[o]=calc(o),b=document.createElement("div");p(b,"",name(o));
+if(!c){p(b,"btq-warn","Enter the quoted fee to see the total.")}else{p(b,"btq-total",usd(c.total));
+var dl=document.createElement("dl");row(dl,"Fee after discounts and insurance",usd(c.net));row(dl,"Items not in the quote",usd(c.extra));row(dl,"Added by the payment plan",usd(c.added));b.append(dl);
+if(c.short)p(b,"btq-warn","The payments add up to "+usd(c.short)+" less than the fee. Ask when the rest is due.")}
+res.append(b)});
+var t="";if(R.A&&R.B){var d=r2(R.A.total-R.B.total);t=d===0?"Both offices come to the same total.":name(d<0?"A":"B")+" comes to "+usd(Math.abs(d))+" less in total. Check that both quotes cover the same treatment, and who will be planning it."}
+el("btq-verdict").textContent=t}
+el("btq-in").addEventListener("input",draw);
+el("btq-clear").addEventListener("click",function(){el("btq-in").querySelectorAll("input").forEach(function(i){i.value=""});draw()});
+draw();
+})();
+</script>
+
+<p>Calculator by <a href="https://birchtreeorthodontics.com/" target="_blank" rel="noopener">BirchTree Orthodontics</a>. It adds up written quotes and does not estimate a price.</p></body></html>
